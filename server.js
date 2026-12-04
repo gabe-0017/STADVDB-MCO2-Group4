@@ -1,10 +1,10 @@
 const path = require('path');
 const express = require('express');
-const { NODE_ID, PORT, PEERS, SPLIT_YEAR, DEFAULT_ISOLATION, ISOLATION_LEVELS } = require('./src/config');
+const { NODE_ID, PORT, PEERS, DEFAULT_ISOLATION, ISOLATION_LEVELS } = require('./src/config');
 const { pool } = require('./src/db');
 const repo = require('./src/repository');
 const repl = require('./src/replication');
-const { fragmentRange } = require('./src/partition');
+const { fragmentRange, RULE_TEXT } = require('./src/partition');
 const state = require('./src/state');
 
 const app = express();
@@ -57,10 +57,10 @@ app.get('/api/status', wrap(async (req, res) => {
   res.json({
     node: NODE_ID,
     online: state.isOnline(),
-    role: NODE_ID === 1 ? 'Central node (all rows)' : `Fragment node (${NODE_ID === 2 ? `before ${SPLIT_YEAR}` : `${SPLIT_YEAR} onwards`})`,
+    role: NODE_ID === 1 ? 'Central node (all rows)' : `Fragment node (${RULE_TEXT[NODE_ID]})`,
     defaultIsolation: DEFAULT_ISOLATION,
     isolationLevels: ISOLATION_LEVELS,
-    splitYear: SPLIT_YEAR,
+    partitionRule: 'account_id % 2 (even -> Node 2, odd -> Node 3)',
     rows: counts.total,
     queue: await repl.queueSummary(),
     peers,

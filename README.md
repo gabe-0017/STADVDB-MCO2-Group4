@@ -5,8 +5,8 @@ Three nodes, each running MySQL 8 and the same Node.js web app.
 | Node | Holds | Copies its writes to |
 |---|---|---|
 | Node 1 (central) | every row of `trans` | Node 2 or Node 3 (whichever owns the row) |
-| Node 2 | rows dated before 1997 | Node 1 |
-| Node 3 | rows dated 1997 onwards | Node 1 |
+| Node 2 | rows with an even `account_id` | Node 1 |
+| Node 3 | rows with an odd `account_id` | Node 1 |
 
 The nodes talk to each other only through the app's HTTP API (`/api/replicate`), so the only
 port each node needs open is the app port (80 by default). MySQL stays local to each node.
@@ -19,7 +19,7 @@ port each node needs open is the app port (80 by default). MySQL stays local to 
 | `server.js` | Web app and API |
 | `src/repository.js` | Local reads and writes (write + outbox entry in one transaction) |
 | `src/replication.js` | Sending queued writes, applying received ones (last-writer-wins), recovery |
-| `src/partition.js` | The partition rule (by year of `trans_date`) |
+| `src/partition.js` | The partition rule (even/odd `account_id`) |
 | `scripts/setup-node.sh` | One-time setup of a container |
 | `scripts/load-data.js` | Loads `data/trans.csv.gz`, keeping only the rows that node stores |
 | `test/run-tests.js` | Test script for all 7 cases (plus the isolation-level workload) |

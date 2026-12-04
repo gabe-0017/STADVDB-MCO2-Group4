@@ -127,7 +127,7 @@ function startEdit(row) {
   const f = $('#row-form');
   for (const k of Object.keys(row)) if (f.elements[k]) f.elements[k].value = row[k];
   f.elements.trans_id.disabled = true;
-  f.elements.trans_date.disabled = true; // partition key cannot change
+  f.elements.account_id.disabled = true; // partition key cannot change
   $('#form-title').textContent = `Edit trans_id ${row.trans_id}`;
   $('#save-btn').textContent = 'Save changes';
   $('#cancel-edit').hidden = false;
@@ -138,7 +138,7 @@ function stopEdit() {
   const f = $('#row-form');
   f.reset();
   f.elements.trans_id.disabled = false;
-  f.elements.trans_date.disabled = false;
+  f.elements.account_id.disabled = false;
   $('#form-title').textContent = 'Insert a row';
   $('#save-btn').textContent = 'Insert';
   $('#cancel-edit').hidden = true;

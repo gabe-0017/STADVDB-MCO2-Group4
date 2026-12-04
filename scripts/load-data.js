@@ -1,6 +1,6 @@
 /**
  * Loads the trans CSV into THIS node's database, keeping only the rows this node stores:
- *   Node 1 -> every row, Node 2 -> year < SPLIT_YEAR, Node 3 -> year >= SPLIT_YEAR
+ *   Node 1 -> every row, Node 2 -> even account_id, Node 3 -> odd account_id
  *
  * Usage:  node scripts/load-data.js data/trans.csv.gz      (plain .csv works too)
  * CSV columns (header row required): trans_id, account_id, newdate (or trans_date), type, amount, balance
@@ -64,7 +64,7 @@ async function main() {
     const r = Object.fromEntries(header.map((h, i) => [h, cells[i]]));
     const date = (r.trans_date || r.newdate || r.date || '').slice(0, 10);
     seen += 1;
-    if (!storesRow(date)) continue;
+    if (!storesRow(r.account_id)) continue;
     const type = TYPE_MAP[r.type] || r.type;
     batch.push([Number(r.trans_id), Number(r.account_id), date, type, Number(r.amount), Number(r.balance)]);
     if (batch.length >= 5000) {

@@ -18,8 +18,8 @@ DROP TABLE IF EXISTS trans;
 
 CREATE TABLE trans (
   trans_id    INT           NOT NULL,
-  account_id  INT           NOT NULL,
-  trans_date  DATE          NOT NULL,   -- partition key: year < 1997 -> Node 2, year >= 1997 -> Node 3
+  account_id  INT           NOT NULL,   -- partition key: even -> Node 2, odd -> Node 3
+  trans_date  DATE          NOT NULL,
   type        VARCHAR(20)   NOT NULL,   -- Credit / Debit (Withdrawal)
   amount      DECIMAL(12,2) NOT NULL,
   balance     DECIMAL(12,2) NOT NULL,

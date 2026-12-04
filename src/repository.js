@@ -9,7 +9,7 @@ const { NODE_ID, NEW_ID_BASE } = require('./config');
 const { storesRow, fragmentOf, replicationTargets } = require('./partition');
 
 const COLS = ['trans_id', 'account_id', 'trans_date', 'type', 'amount', 'balance'];
-const EDITABLE = ['account_id', 'type', 'amount', 'balance']; // trans_date is the partition key, so it can't change
+const EDITABLE = ['trans_date', 'type', 'amount', 'balance']; // account_id is the partition key, so it can't change
 const TYPES = ['Credit', 'Debit (Withdrawal)'];
 
 class AppError extends Error {
@@ -95,8 +95,9 @@ async function writeLocal({ op, transId, data, isolation, holdMs = 0 }) {
         if (op === 'INSERT') {
           if (cur) throw new AppError(409, `trans_id ${id} already exists`);
           after = { trans_id: id, ...cleanRow(data) };
-          if (!storesRow(after.trans_date)) {
-            throw new AppError(400, `A ${after.trans_date.slice(0, 4)} row belongs to Node ${fragmentOf(after.trans_date)}; insert it on Node 1 or Node ${fragmentOf(after.trans_date)}`);
+          if (!storesRow(after.account_id)) {
+            const owner = fragmentOf(after.account_id);
+            throw new AppError(400, `Account ${after.account_id} is ${owner === 2 ? 'even' : 'odd'}, so it belongs to Node ${owner}; insert it on Node 1 or Node ${owner}`);
           }
           await conn.query('INSERT INTO trans (trans_id, account_id, trans_date, type, amount, balance) VALUES (?,?,?,?,?,?)',
             COLS.map((c) => after[c]));
@@ -112,7 +113,7 @@ async function writeLocal({ op, transId, data, isolation, holdMs = 0 }) {
           }
         }
 
-        const transDate = (after || cur).trans_date;
+        const accountId = (after || cur).account_id;
         const version = Math.max(Date.now(), (ver ? Number(ver.version) : 0) + 1);
         await conn.query(
           `INSERT INTO trans_version (trans_id, version, origin_node, deleted) VALUES (?,?,?,?)
@@ -121,7 +122,7 @@ async function writeLocal({ op, transId, data, isolation, holdMs = 0 }) {
         );
 
         const txnId = randomUUID();
-        const targets = replicationTargets(transDate);
+        const targets = replicationTargets(accountId);
         for (const t of targets) {
           await conn.query(
             'INSERT INTO replication_log (txn_id, target_node, op, trans_id, payload, version) VALUES (?,?,?,?,?,?)',

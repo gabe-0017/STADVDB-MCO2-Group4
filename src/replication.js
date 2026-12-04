@@ -89,8 +89,8 @@ function drain(target) {
 async function applyRemote(entry) {
   const { txn_id, origin_node, op, trans_id, payload, version } = entry;
   if (!txn_id || !op || !trans_id || !version) throw Object.assign(new Error('Bad replication message'), { status: 400 });
-  if (payload && !storesRow(payload.trans_date)) {
-    throw Object.assign(new Error(`Node ${NODE_ID} does not store rows dated ${payload.trans_date}`), { status: 400 });
+  if (payload && !storesRow(payload.account_id)) {
+    throw Object.assign(new Error(`Node ${NODE_ID} does not store account ${payload.account_id}`), { status: 400 });
   }
   return withTransaction(null, async (conn) => {
     const [[dup]] = await conn.query('SELECT result FROM applied_log WHERE txn_id = ?', [txn_id]);

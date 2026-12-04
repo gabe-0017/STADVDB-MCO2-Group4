@@ -29,7 +29,6 @@ module.exports = {
   NODE_ID,
   PORT: Number(process.env.PORT) || 3000,
   PEERS: parsePeers(process.env.PEERS),
-  SPLIT_YEAR: Number(process.env.SPLIT_YEAR) || 1997, // year < SPLIT_YEAR -> Node 2, otherwise Node 3
   DEFAULT_ISOLATION: isolation,
   ISOLATION_LEVELS,
   REPL_TIMEOUT_MS: Number(process.env.REPL_TIMEOUT_MS) || 3000,

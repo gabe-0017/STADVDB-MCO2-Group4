@@ -27,7 +27,8 @@ const NODES = {
 const RUNS = Number(process.env.RUNS) || 3;
 const LEVELS = (process.env.LEVELS || 'READ UNCOMMITTED,READ COMMITTED,REPEATABLE READ,SERIALIZABLE').split(',').map((s) => s.trim());
 const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(',').map((s) => s.trim().toUpperCase())) : null;
-const SPLIT_YEAR = Number(process.env.SPLIT_YEAR) || 1997;
+/** an account_id owned by a fragment: even -> Node 2, odd -> Node 3 */
+const acct = (base, fragment) => base * 2 + (fragment === 3 ? 1 : 0);
 const HOLD_MS = Number(process.env.HOLD_MS) || 2000;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -93,9 +94,8 @@ let rowSeq = 0;
 /** Make a fresh test row in a fragment (through Node 1, so it lands on Node 1 and the fragment node) */
 async function makeRow(fragment) {
   rowSeq += 1;
-  const year = fragment === 2 ? SPLIT_YEAR - 2 : SPLIT_YEAR + 1;
   const r = await must(1, 'POST', '/api/trans', {
-    account_id: 9000 + rowSeq, trans_date: `${year}-06-15`, type: 'Credit', amount: 1000, balance: 5000,
+    account_id: acct(4500 + rowSeq, fragment), trans_date: '1996-06-15', type: 'Credit', amount: 1000, balance: 5000,
   });
   await waitForQueues();
   return r.trans_id;
@@ -110,7 +110,7 @@ const amountOf = (r) => (r && r.json && r.json.row ? r.json.row.amount : null);
 async function caseC1(run, isolation) {
   const x2 = await makeRow(2);
   const x3 = await makeRow(3);
-  // 4 reads fired at the same moment: Node 1 + Node 2 read x2, Node 1 + Node 3 read x3
+  // 4 reads fired at the same moment: Node 1 + Node 2 read x2 (even account), Node 1 + Node 3 read x3 (odd account)
   const reads = await Promise.all([read(1, x2, { isolation }), read(2, x2, { isolation }), read(1, x3, { isolation }), read(3, x3, { isolation })]);
   const allOk = reads.every((r) => r.ok);
   const sameX2 = JSON.stringify(reads[0].json.row) === JSON.stringify(reads[1].json.row);
@@ -120,7 +120,7 @@ async function caseC1(run, isolation) {
   raw.push({ case: 'C1', run, isolation, reads: reads.map((r) => r.json) });
   record('C1', run, isolation, allOk && sameX2 && sameX3, {
     readers: 4, all_ok: allOk, same_value: sameX2 && sameX3, max_read_ms: maxMs, start_spread_ms: spread,
-  }, 'Node1+Node2 read a 1995 row and Node1+Node3 read a 1998 row at the same time');
+  }, 'Node1+Node2 read an even-account row and Node1+Node3 read an odd-account row at the same time');
   await dropRow(x2); await dropRow(x3);
 }
 
@@ -197,7 +197,7 @@ async function caseC3(run, isolation) {
     x3_final: `${winner(a[2])}=${winner(a[3])}`,
     converged,
     winner_is_latest: winner(a[0]) === lastVersion2 && winner(a[2]) === lastVersion3,
-  }, 'Node1+Node2 update the same 1995 row and Node1+Node3 the same 1998 row at once');
+  }, 'Node1+Node2 update the same even-account row and Node1+Node3 the same odd-account row at once');
   await dropRow(x2); await dropRow(x3);
 }
 
@@ -216,8 +216,7 @@ async function isolationWorkload(run, isolation) {
     if (roll < 60) ops.push(read(node, id, { isolation, readDelayMs: 50 }).then((r) => ({ kind: 'read', ...r })));
     else if (roll < 85) ops.push(call(node, 'PUT', `/api/trans/${id}`, { amount: 3000 + i, isolation, holdMs: 50 }).then((r) => ({ kind: 'update', ...r })));
     else {
-      const year = frag === 2 ? SPLIT_YEAR - 1 : SPLIT_YEAR + 1;
-      ops.push(call(node, 'POST', '/api/trans', { account_id: 8800, trans_date: `${year}-01-0${1 + (i % 9)}`, type: 'Debit (Withdrawal)', amount: 1, balance: 1, isolation, holdMs: 50 })
+      ops.push(call(node, 'POST', '/api/trans', { account_id: acct(4400, frag), trans_date: `1997-01-0${1 + (i % 9)}`, type: 'Debit (Withdrawal)', amount: 1, balance: 1, isolation, holdMs: 50 })
         .then((r) => ({ kind: 'insert', ...r })));
     }
   }
@@ -258,8 +257,7 @@ async function recoveryRun(run) {
   // ---- R1: Node 1 down, writes on Node F cannot be copied ----
   await setOnline(1, false);
   const u1 = await call(F, 'PUT', `/api/trans/${x}`, { amount: 1500 + run });
-  const year = F === 2 ? SPLIT_YEAR - 3 : SPLIT_YEAR;
-  const i1 = await call(F, 'POST', '/api/trans', { account_id: 7000 + run, trans_date: `${year}-02-02`, type: 'Debit (Withdrawal)', amount: 50, balance: 60 });
+  const i1 = await call(F, 'POST', '/api/trans', { account_id: acct(3500 + run, F), trans_date: '1995-02-02', type: 'Debit (Withdrawal)', amount: 50, balance: 60 });
   const y = i1.json.trans_id;
   await sleep(1500); // let the retry timer try (and fail) again
   const pend1 = await pendingTo(F, 1);
@@ -286,7 +284,7 @@ async function recoveryRun(run) {
   // ---- R3: Node F down, writes on Node 1 cannot be copied ----
   await setOnline(F, false);
   const u3 = await call(1, 'PUT', `/api/trans/${x}`, { amount: 1600 + run });
-  const i3 = await call(1, 'POST', '/api/trans', { account_id: 7100 + run, trans_date: `${year}-03-03`, type: 'Credit', amount: 70, balance: 80 });
+  const i3 = await call(1, 'POST', '/api/trans', { account_id: acct(3550 + run, F), trans_date: '1998-03-03', type: 'Credit', amount: 70, balance: 80 });
   const z = i3.json.trans_id;
   await sleep(1500);
   const pend3 = await pendingTo(1, F);

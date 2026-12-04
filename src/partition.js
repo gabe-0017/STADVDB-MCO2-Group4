@@ -1,14 +1,17 @@
-const { NODE_ID, SPLIT_YEAR } = require('./config');
+const { NODE_ID } = require('./config');
 
-/** Which fragment node (2 or 3) a row belongs to, from its trans_date */
-function fragmentOf(transDate) {
-  const year = Number(String(transDate).slice(0, 4));
-  return year < SPLIT_YEAR ? 2 : 3;
+// Partition rule: by account_id
+//   even account_id -> Node 2,  odd account_id -> Node 3,  Node 1 keeps every row.
+// account_id is the partition key, so it can never be changed on an existing row.
+
+/** Which fragment node (2 or 3) a row belongs to, from its account_id */
+function fragmentOf(accountId) {
+  return Number(accountId) % 2 === 0 ? 2 : 3;
 }
 
 /** Does this node store the row? Node 1 stores everything. */
-function storesRow(transDate, nodeId = NODE_ID) {
-  return nodeId === 1 || fragmentOf(transDate) === nodeId;
+function storesRow(accountId, nodeId = NODE_ID) {
+  return nodeId === 1 || fragmentOf(accountId) === nodeId;
 }
 
 /**
@@ -16,15 +19,15 @@ function storesRow(transDate, nodeId = NODE_ID) {
  *   write on Node 1      -> the fragment node that owns the row (2 or 3)
  *   write on Node 2 or 3 -> Node 1
  */
-function replicationTargets(transDate, nodeId = NODE_ID) {
-  return nodeId === 1 ? [fragmentOf(transDate)] : [1];
+function replicationTargets(accountId, nodeId = NODE_ID) {
+  return nodeId === 1 ? [fragmentOf(accountId)] : [1];
 }
 
-/** SQL date range of a fragment, for counts and checksums */
+/** SQL filter for a fragment, for counts and checksums */
 function fragmentRange(fragment) {
-  return fragment === 2
-    ? { where: 'trans_date < ?', params: [`${SPLIT_YEAR}-01-01`] }
-    : { where: 'trans_date >= ?', params: [`${SPLIT_YEAR}-01-01`] };
+  return { where: 'account_id % 2 = ?', params: [fragment === 2 ? 0 : 1] };
 }
 
-module.exports = { fragmentOf, storesRow, replicationTargets, fragmentRange };
+const RULE_TEXT = { 2: 'even account_id', 3: 'odd account_id' };
+
+module.exports = { fragmentOf, storesRow, replicationTargets, fragmentRange, RULE_TEXT };
