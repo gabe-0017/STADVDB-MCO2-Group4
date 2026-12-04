@@ -1,0 +1,18 @@
+{
+  "name": "stadvdb-mco2-distributed-db",
+  "version": "1.0.0",
+  "private": true,
+  "description": "STADVDB MCO2: 3-node distributed database with replication, concurrency control and recovery",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "load": "node scripts/load-data.js",
+    "test": "node test/run-tests.js"
+  },
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "mysql2": "^3.12.0"
+  }
+}

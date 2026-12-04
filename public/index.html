@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MCO2 Distributed DB</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span id="node-name" class="node-name">Node ?</span>
+      <span id="node-role" class="node-role">loading…</span>
+    </div>
+    <div id="peers" class="peers"></div>
+    <div class="power">
+      <span id="online-badge" class="badge">…</span>
+      <button id="toggle-online" class="btn">…</button>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-tab="data">Data</button>
+    <button class="tab" data-tab="repl">Replication</button>
+    <button class="tab" data-tab="events">Events</button>
+  </nav>
+
+  <section class="options">
+    <label>Isolation level
+      <select id="opt-isolation"></select>
+    </label>
+    <label title="Keep the write transaction open (uncommitted) this long before committing">Hold write open (ms)
+      <input id="opt-hold" type="number" min="0" max="30000" step="500" value="0">
+    </label>
+    <label title="Read the row twice in one transaction, this far apart">Re-read after (ms)
+      <input id="opt-reread" type="number" min="0" max="30000" step="500" value="0">
+    </label>
+    <span class="hint">These options apply to the reads and writes you make on this page.</span>
+  </section>
+
+  <main>
+    <!-- DATA TAB -->
+    <div id="tab-data" class="tab-panel">
+      <div class="grid">
+        <div class="card wide">
+          <h2>Browse rows <span id="row-count" class="muted"></span></h2>
+          <form id="filter-form" class="filters">
+            <input name="trans_id" placeholder="trans_id" inputmode="numeric">
+            <input name="account_id" placeholder="account_id" inputmode="numeric">
+            <input name="year" placeholder="year" inputmode="numeric">
+            <select name="type"><option value="">any type</option></select>
+            <button class="btn">Search</button>
+            <button type="button" id="clear-filters" class="btn ghost">Clear</button>
+          </form>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>trans_id</th><th>account_id</th><th>trans_date</th><th>type</th><th class="num">amount</th><th class="num">balance</th><th></th></tr></thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+          <div class="pager">
+            <button id="prev" class="btn ghost">← Prev</button>
+            <span id="page-label">Page 1</span>
+            <button id="next" class="btn ghost">Next →</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 id="form-title">Insert a row</h2>
+          <form id="row-form" class="row-form">
+            <label>trans_id <input name="trans_id" placeholder="blank = new id" inputmode="numeric"></label>
+            <label>account_id <input name="account_id" required inputmode="numeric"></label>
+            <label>trans_date <input name="trans_date" type="date" required min="1993-01-01" max="1998-12-31"></label>
+            <label>type <select name="type" required></select></label>
+            <label>amount <input name="amount" required inputmode="decimal"></label>
+            <label>balance <input name="balance" required inputmode="decimal"></label>
+            <div class="form-actions">
+              <button class="btn primary" id="save-btn">Insert</button>
+              <button type="button" class="btn ghost" id="cancel-edit" hidden>Cancel edit</button>
+            </div>
+          </form>
+          <h3>Read one row</h3>
+          <form id="read-form" class="filters">
+            <input name="id" placeholder="trans_id" required inputmode="numeric">
+            <button class="btn">Read</button>
+          </form>
+          <h3>Last result</h3>
+          <pre id="result" class="result">Nothing yet.</pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- REPLICATION TAB -->
+    <div id="tab-repl" class="tab-panel" hidden>
+      <div class="grid">
+        <div class="card wide">
+          <h2>Outbox: writes this node copies to others</h2>
+          <div class="toolbar">
+            <button id="retry-now" class="btn">Retry pending now</button>
+            <button id="check-consistency" class="btn">Check consistency</button>
+            <span id="queue-summary" class="muted"></span>
+          </div>
+          <pre id="consistency" class="result" hidden></pre>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>#</th><th>txn</th><th>to</th><th>op</th><th>trans_id</th><th>status</th><th>tries</th><th>last error</th><th>created</th><th>done</th></tr></thead>
+              <tbody id="outbox"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card wide">
+          <h2>Inbox: writes received from other nodes</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>txn</th><th>from</th><th>op</th><th>trans_id</th><th>version</th><th>result</th><th>applied</th></tr></thead>
+              <tbody id="inbox"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- EVENTS TAB -->
+    <div id="tab-events" class="tab-panel" hidden>
+      <div class="card wide">
+        <h2>Event log</h2>
+        <ul id="events" class="events"></ul>
+      </div>
+    </div>
+  </main>
+
+  <div id="toast" class="toast" hidden></div>
+  <script src="/app.js"></script>
+</body>
+</html>
